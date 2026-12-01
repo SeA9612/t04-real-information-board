@@ -210,10 +210,20 @@ small.iso { display: block; color: var(--muted); font-size: .75rem; font-family:
 .bars.monthly { gap: 8px; }
 .bars.monthly .bar-col { width: 52px; }
 /* 최근 1개월: 영업일 막대를 가로 스크롤 없이 칸 너비에 맞춘다. */
-.bars.month-days { gap: 2px; justify-content: space-between; padding: 16px 16px 8px; overflow: hidden; }
-.bars.month-days .bar-col { flex: 1 1 0; width: auto; min-width: 0; }
+.bars.month-days { gap: 2px; justify-content: space-between; padding: 16px 16px 8px; overflow: visible; }
+.bars.month-days .bar-col { flex: 1 1 0; width: auto; min-width: 0; outline: 0; }
 .bars.month-days .bar-track { width: min(14px, 100%); }
 .bars.month-days .bar-date { white-space: nowrap; }
+/* 값 말풍선: 칸 어디에 올려도(휴대폰은 누르면) 막대 바로 위에 날짜와 값을 띄운다. */
+.bars.month-days .bar { position: relative; }
+.bars.month-days .bar::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 5; padding: 6px 10px; border-radius: 10px; background: var(--text); color: var(--card); font-size: .78rem; font-weight: 700; line-height: 1.45; font-variant-numeric: tabular-nums; text-align: center; white-space: pre; box-shadow: var(--out-sm); pointer-events: none; visibility: hidden; }
+.bars.month-days .bar-col:hover .bar::after, .bars.month-days .bar-col:focus .bar::after { visibility: visible; }
+.bars.month-days:has(.bar-col:hover) .bar-col:focus:not(:hover) .bar::after { visibility: hidden; }
+.bars.month-days .bar-col:hover .bar, .bars.month-days .bar-col:focus .bar { background: var(--c-blue); }
+.bars.month-days:has(.bar-col:hover) .bar-col:focus:not(:hover) .bar { background: linear-gradient(180deg, var(--accent-2), var(--c-blue)); }
+/* 양끝 칸의 말풍선은 그래프 안쪽으로 붙인다. */
+.bars.month-days .bar-col:nth-child(-n+3) .bar::after { left: 0; transform: none; }
+.bars.month-days .bar-col:nth-last-child(-n+3) .bar::after { left: auto; right: 0; transform: none; }
 .range-summary { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; margin: 10px 0 4px; font-variant-numeric: tabular-nums; }
 .formula[data-testid="bars-formula"] { text-align: center; margin: 10px 0 0; }
 

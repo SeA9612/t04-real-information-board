@@ -426,18 +426,17 @@ function dailyPanelHtml(tab, d, state) {
   if (d.status === 'error') return wrap(refErrorHtml(d.error, 'daily', '일별 추이'));
   const points = d.data || [];
   if (!points.length) return wrap('<p class="muted" data-testid="daily-empty">표시할 일별 데이터가 없습니다.</p>');
-  const unit = unitOf(tab);
   const vals = points.map((p) => p.value);
   const pct = barScale(vals);
   const show = (v) => groupDigits(v.toFixed(2));
-  // 막대가 좁아 날짜는 마지막 날부터 5칸 간격으로만 적고, 값은 막대의 툴팁과 아래 요약에 둔다.
-  const bars = points.map((p, i) => `<div class="bar-col" title="${esc(`${p.date} · ${show(p.value)} ${unit}`)}"><div class="bar-track"><div class="bar" style="height:${pct(p.value)}%"></div></div><span class="bar-date">${(points.length - 1 - i) % 5 === 0 ? esc(p.date.slice(5)) : '&nbsp;'}</span></div>`).join('');
+  // 막대가 좁아 날짜는 마지막 날부터 5칸 간격으로만 적고, 값은 말풍선(data-tip, 마우스·누르기)과 아래 요약에 둔다.
+  const bars = points.map((p, i) => `<div class="bar-col" tabindex="-1"><div class="bar-track"><div class="bar" style="height:${pct(p.value)}%" data-tip="${esc(p.date)}&#10;${esc(show(p.value))} 원"></div></div><span class="bar-date">${(points.length - 1 - i) % 5 === 0 ? esc(p.date.slice(5)) : '&nbsp;'}</span></div>`).join('');
   const low = points[vals.indexOf(Math.min(...vals))];
   const high = points[vals.indexOf(Math.max(...vals))];
   const item = (name, p) => `<span>${name} <strong>${esc(show(p.value))}</strong> <small>(${esc(p.date.slice(5))})</small></span>`;
   return wrap(`<div class="bars month-days" role="img" aria-label="${esc(tab.label)} 최근 1개월 영업일 막대그래프, ${points.length}일">${bars}</div>
   <p class="range-summary" data-testid="daily-summary">${item('최저', low)}${item('최고', high)}${item('마지막', points[points.length - 1])}</p>
-  <p class="muted small" data-testid="daily-count">${points.length}영업일 · 날짜는 ECB 기준일입니다. 막대에 마우스를 올리면 값이 보입니다. 축은 최소값 근처에서 시작합니다.</p>`);
+  <p class="muted small" data-testid="daily-count">${points.length}영업일 · 날짜는 ECB 기준일입니다. 막대에 마우스를 올리거나 누르면 그날 값이 보입니다. 축은 최소값 근처에서 시작합니다.</p>`);
 }
 
 function monthlyPanelHtml(tab, m) {
