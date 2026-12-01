@@ -185,26 +185,41 @@ function resetReplay() {
   drawReplay();
 }
 
-async function play(name) {
+/** 마지막으로 누른 재생만 반영한다. 파일을 받는 동안 다른 버튼을 눌러도 결과가 섞이지 않는다. */
+let rRun = 0;
+
+function applyFixture(fx) {
+  const { state } = replayFixture(rState, fx);
+  rState = state;
+  const check = checkExpected(state, fx.expected);
+  rLog.push({
+    n: rLog.length + 1, fixture_id: fx.fixture_id, error_code: state.status?.error_code ?? 'none',
+    rows: state.daily_readings.length, stored: state.current_reading?.normalized_value ?? null,
+    delta: state.last_delta, check,
+  });
+}
+
+/** 필요한 fixture를 모두 받은 뒤 한 번에 순서대로 적용한다. */
+async function playAll(names, run) {
   try {
-    const fx = await fixture(name);
-    const { state } = replayFixture(rState, fx);
-    rState = state;
-    const check = checkExpected(state, fx.expected);
-    rLog.push({
-      n: rLog.length + 1, fixture_id: fx.fixture_id, error_code: state.status?.error_code ?? 'none',
-      rows: state.daily_readings.length, stored: state.current_reading?.normalized_value ?? null,
-      delta: state.last_delta, check,
-    });
+    const list = await Promise.all(names.map(fixture));
+    if (run !== rRun) return;
+    list.forEach(applyFixture);
     drawReplay();
   } catch (e) {
-    drawReplay(`fixture 재생 실패: ${e.message}`);
+    if (run === rRun) drawReplay(`fixture 재생 실패: ${e.message}`);
   }
 }
 
-async function scenario(names) {
+function play(name) {
+  rRun += 1;
+  return playAll([name], rRun);
+}
+
+function scenario(names) {
+  rRun += 1;
   resetReplay();
-  for (const n of names) await play(n);
+  return playAll(names, rRun);
 }
 
 function buildReplayButtons() {
