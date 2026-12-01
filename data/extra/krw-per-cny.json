@@ -1,21 +1,71 @@
 {
   "schema_version": "t04-board-state-v1",
   "record_timezone": "Asia/Seoul",
-  "daily_readings": [],
-  "current_reading": null,
-  "status": null,
+  "daily_readings": [
+    {
+      "record_id": "krw-per-cny-2026-12-01",
+      "signal_id": "krw-per-cny",
+      "record_date": "2026-12-01",
+      "first_fetched_at": "2026-12-01T03:49:29.052Z",
+      "update_count": 1,
+      "normalized_value": 200.06,
+      "unit": "KRW/CNY",
+      "source_name": "Frankfurter API (ECB 유럽중앙은행 기준환율)",
+      "source_url": "https://api.frankfurter.dev/v1/latest?base=CNY&symbols=KRW",
+      "source_time": "2026-11-30T15:00:00.000Z",
+      "last_fetched_at": "2026-12-01T03:49:29.052Z",
+      "reading": {
+        "signal_id": "krw-per-cny",
+        "normalized_value": 200.06,
+        "unit": "KRW/CNY",
+        "source_name": "Frankfurter API (ECB 유럽중앙은행 기준환율)",
+        "source_url": "https://api.frankfurter.dev/v1/latest?base=CNY&symbols=KRW",
+        "source_time": "2026-11-30T15:00:00.000Z",
+        "fetched_at": "2026-12-01T03:49:29.052Z",
+        "record_timezone": "Asia/Seoul",
+        "record_date": "2026-12-01"
+      }
+    }
+  ],
+  "current_reading": {
+    "signal_id": "krw-per-cny",
+    "normalized_value": 200.06,
+    "unit": "KRW/CNY",
+    "source_name": "Frankfurter API (ECB 유럽중앙은행 기준환율)",
+    "source_url": "https://api.frankfurter.dev/v1/latest?base=CNY&symbols=KRW",
+    "source_time": "2026-11-30T15:00:00.000Z",
+    "fetched_at": "2026-12-01T03:49:29.052Z",
+    "record_timezone": "Asia/Seoul",
+    "record_date": "2026-12-01"
+  },
+  "status": {
+    "freshness": "fresh",
+    "error_code": "none"
+  },
   "last_comparison": {
     "state": "insufficient",
-    "current_record_date": null,
-    "current_value": null,
+    "current_record_date": "2026-12-01",
+    "current_value": 200.06,
     "previous_record_date": null,
     "previous_value": null,
     "difference": null,
     "direction": null,
     "magnitude": null,
-    "unit": null
+    "unit": "KRW/CNY"
   },
   "last_delta": null,
-  "last_run": null,
-  "sequence": 0
+  "last_run": {
+    "sequence": 1,
+    "at": "2026-12-01T03:49:29.052Z",
+    "outcome": "success",
+    "error_code": "none",
+    "http_status": 200,
+    "record_id": "krw-per-cny-2026-12-01",
+    "created_new_row": true,
+    "retry_after_seconds": null,
+    "detail": null,
+    "origin": "live",
+    "fixture_id": null
+  },
+  "sequence": 1
 }
