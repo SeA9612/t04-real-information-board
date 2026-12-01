@@ -209,7 +209,13 @@ small.iso { display: block; color: var(--muted); font-size: .75rem; font-family:
 .ref-tag { margin: 0 0 8px; padding: 8px 14px; border-radius: var(--radius-sm); background: var(--notice-bg); box-shadow: var(--in); font-size: .85rem; }
 .bars.monthly { gap: 8px; }
 .bars.monthly .bar-col { width: 52px; }
-.bars + .formula { text-align: center; margin: 10px 0 0; }
+/* 최근 1개월: 영업일 막대를 가로 스크롤 없이 칸 너비에 맞춘다. */
+.bars.month-days { gap: 2px; justify-content: space-between; padding: 16px 16px 8px; overflow: hidden; }
+.bars.month-days .bar-col { flex: 1 1 0; width: auto; min-width: 0; }
+.bars.month-days .bar-track { width: min(14px, 100%); }
+.bars.month-days .bar-date { white-space: nowrap; }
+.range-summary { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; margin: 10px 0 4px; font-variant-numeric: tabular-nums; }
+.formula[data-testid="bars-formula"] { text-align: center; margin: 10px 0 0; }
 
 /* ---------- 환율 계산기 ---------- */
 .fx { display: flex; flex-direction: column; gap: 12px; }

@@ -335,32 +335,44 @@ export const BAR_CURRENCIES = Object.freeze([
   Object.freeze({ id: AUX_SIGNALS[1].signal_id, label: '원/위안', primary: false }),
 ]);
 
-function barTitle(r) {
-  let k = '-';
-  try { k = r.source_time == null ? '-' : formatKst(r.source_time); } catch { k = String(r.source_time); }
-  return `${r.record_date} · ${groupDigits(r.normalized_value)} ${r.unit} · ${k}`;
-}
-
-/** 월별 조회 기간: end = 오늘(KST) 날짜, start = 365일 전. */
-export function monthlyRangeFor(now = new Date()) {
+/** 참고 추이 조회 기간: end = 오늘(KST) 날짜, start = days일 전. */
+function rangeFor(days, now) {
   const end = kstDate(now.toISOString());
-  const t = Date.UTC(+end.slice(0, 4), +end.slice(5, 7) - 1, +end.slice(8, 10)) - 365 * 86400000;
+  const t = Date.UTC(+end.slice(0, 4), +end.slice(5, 7) - 1, +end.slice(8, 10)) - days * 86400000;
   return { start: new Date(t).toISOString().slice(0, 10), end };
 }
 
-export function monthlyUrl(signal, now = new Date()) {
-  const { start, end } = monthlyRangeFor(now);
+function rangeUrl(signal, { start, end }) {
   return `https://api.frankfurter.dev/v1/${start}..${end}?base=${signal.base}&symbols=KRW`;
+}
+
+/** 일별 참고 추이는 최근 30일, 월별은 최근 365일. */
+export const dailyRangeFor = (now = new Date()) => rangeFor(30, now);
+export const monthlyRangeFor = (now = new Date()) => rangeFor(365, now);
+export const dailyUrl = (signal, now = new Date()) => rangeUrl(signal, dailyRangeFor(now));
+export const monthlyUrl = (signal, now = new Date()) => rangeUrl(signal, monthlyRangeFor(now));
+
+/** Frankfurter 기간 조회 응답 → [날짜, 원 환율] 날짜순. 형식이 다르면 SchemaError. */
+function rateEntries(body) {
+  const rates = body?.rates;
+  if (rates === null || typeof rates !== 'object' || Array.isArray(rates)) throw new SchemaError('rates 객체가 없습니다');
+  return Object.entries(rates).map(([date, day]) => {
+    const v = day?.KRW;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || typeof v !== 'number' || !Number.isFinite(v) || v <= 0) throw new SchemaError(`rates[${date}].KRW 형식 오류`);
+    return [date, v];
+  }).sort(([a], [b]) => a.localeCompare(b));
+}
+
+/** 기간 조회 응답 → 영업일별 값. 표시 전용(저장 기록과 섞지 않는다). */
+export function dailyPoints(body, signal) {
+  const mult = signal?.multiplier || 1;
+  return rateEntries(body).map(([date, v]) => ({ date, value: Number((v * mult).toFixed(2)) }));
 }
 
 /** Frankfurter 기간 조회 응답 → 월(YYYY-MM)별 평균. 형식이 다르면 SchemaError. 표시 전용(저장 기록과 섞지 않는다). */
 export function monthlyAverages(body, signal) {
-  const rates = body?.rates;
-  if (rates === null || typeof rates !== 'object' || Array.isArray(rates)) throw new SchemaError('rates 객체가 없습니다');
   const byMonth = new Map();
-  for (const [date, day] of Object.entries(rates)) {
-    const v = day?.KRW;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || typeof v !== 'number' || !Number.isFinite(v) || v <= 0) throw new SchemaError(`rates[${date}].KRW 형식 오류`);
+  for (const [date, v] of rateEntries(body)) {
     const m = date.slice(0, 7);
     const e = byMonth.get(m) || { sum: 0, days: 0 };
     e.sum += v;
@@ -381,62 +393,72 @@ function barScale(vals) {
   return (v) => (max > base ? Math.max(8, Math.round(((v - base) / (max - base)) * 100)) : 100);
 }
 
-function dailyPanelHtml(tab, states) {
-  const state = states[tab.id];
-  const all = [...(state?.daily_readings || [])].sort((a, b) => String(a.record_date).localeCompare(String(b.record_date)));
-  const head = `<p class="bars-head"><strong>${esc(tab.label)} 일별 기록</strong></p>`;
-  const auxNote = tab.primary ? '' : '<p class="muted small" data-testid="bars-aux-note">참고 지표(채점 대상 아님)</p>';
-  if (!all.length) return `${head}${auxNote}<p class="muted" data-testid="bars-empty">아직 기록 없음</p>`;
-  const rows = all.slice(-14);
-  const vals = rows.map((r) => Number(r.normalized_value));
-  let bars = '';
-  if (vals.every((v) => Number.isFinite(v))) {
-    const pct = barScale(vals);
-    bars = rows.map((r, i) => `<div class="bar-col" title="${esc(barTitle(r))}"><span class="bar-val">${esc(groupDigits(r.normalized_value))}</span><div class="bar-track"><div class="bar" style="height:${pct(vals[i])}%"></div></div><span class="bar-date">${esc(String(r.record_date).slice(5))}</span></div>`).join('');
+const unitOf = (tab) => [PRIMARY_SIGNAL, ...AUX_SIGNALS].find((x) => x.signal_id === tab.id)?.unit ?? '';
+
+/** 저장 기록 두 건의 전일 대비 계산식(주 지표만). 참고 추이 조회와 무관하게 저장 상태에서 만든다. */
+function storedFormulaHtml(tab, state) {
+  if (!tab.primary || !state) return '';
+  try {
+    const cmp = latestComparison(state);
+    if (cmp.state !== 'comparable') return '';
+    return `<p class="formula" data-testid="bars-formula">저장 기록 비교 · ${esc(String(cmp.current_record_date).slice(5))} ${esc(groupDigits(Number(cmp.current_value).toFixed(2)))} − ${esc(String(cmp.previous_record_date).slice(5))} ${esc(groupDigits(Number(cmp.previous_value).toFixed(2)))} = ${esc(formatDifference(cmp))}</p>`;
+  } catch {
+    return ''; // 비교 불가면 숨김
   }
-  let formula = '';
-  if (tab.primary && state) {
-    try {
-      const cmp = latestComparison(state);
-      if (cmp.state === 'comparable') {
-        formula = `<p class="formula" data-testid="bars-formula">${esc(String(cmp.current_record_date).slice(5))} ${esc(groupDigits(Number(cmp.current_value).toFixed(2)))} − ${esc(String(cmp.previous_record_date).slice(5))} ${esc(groupDigits(Number(cmp.previous_value).toFixed(2)))} = ${esc(formatDifference(cmp))}</p>`;
-      }
-    } catch { /* 비교 불가면 숨김 */ }
-  }
-  return `${head}${auxNote}<div class="bars" role="img" aria-label="${esc(tab.label)} 일별 기록 막대그래프, ${rows.length}건">${bars}</div>
-  ${formula}<p class="muted small">축은 최소값 근처에서 시작합니다(값 차이를 보기 쉽게 한 것이며 0에서 시작하지 않습니다).${all.length > rows.length ? ` 최근 ${rows.length}건만 표시합니다.` : ''}</p>`;
 }
 
-/** 월별 오류 안내. err: { code, detail? } (core ERROR_INFO 문구 재사용). */
-function monthlyErrorHtml(err) {
+/** 참고 추이 조회 오류 안내. err: { code, detail? } (core ERROR_INFO 문구 재사용). */
+function refErrorHtml(err, period, name) {
   const info = ERROR_INFO[err?.code] || ERROR_INFO.schema_error;
-  return `<div class="panel warn" role="alert" data-testid="monthly-error" data-error-code="${esc(err?.code)}">
-    <div class="panel-title">월별 추이를 불러오지 못했습니다: ${esc(info.label)}${err?.detail ? ` <span class="muted small">(${esc(err.detail)})</span>` : ''}</div>
+  return `<div class="panel warn" role="alert" data-testid="${period}-error" data-error-code="${esc(err?.code)}">
+    <div class="panel-title">${name}를 불러오지 못했습니다: ${esc(info.label)}${err?.detail ? ` <span class="muted small">(${esc(err.detail)})</span>` : ''}</div>
     <p>${esc(info.explain)}</p>
     <p><strong>다음 조치: </strong>${esc(info.next)}</p>
-    <button type="button" class="btn" data-action="monthly-retry">다시 불러오기</button>
+    <button type="button" class="btn" data-action="ref-retry">다시 불러오기</button>
   </div>`;
+}
+
+function dailyPanelHtml(tab, d, state) {
+  const tag = '<p class="ref-tag" data-testid="daily-label"><strong>참고 추이</strong> · ECB 기간 조회 최근 1개월 · 저장된 일별 기록 아님</p>';
+  const head = `<p class="bars-head"><strong>${esc(tab.label)} 최근 1개월</strong></p>`;
+  const wrap = (body) => `${tag}${head}${body}${storedFormulaHtml(tab, state)}`;
+  if (!d || d.status === 'loading') return wrap('<p class="muted" data-testid="daily-loading">최근 1개월 데이터를 불러오는 중…</p>');
+  if (d.status === 'error') return wrap(refErrorHtml(d.error, 'daily', '일별 추이'));
+  const points = d.data || [];
+  if (!points.length) return wrap('<p class="muted" data-testid="daily-empty">표시할 일별 데이터가 없습니다.</p>');
+  const unit = unitOf(tab);
+  const vals = points.map((p) => p.value);
+  const pct = barScale(vals);
+  const show = (v) => groupDigits(v.toFixed(2));
+  // 막대가 좁아 날짜는 마지막 날부터 5칸 간격으로만 적고, 값은 막대의 툴팁과 아래 요약에 둔다.
+  const bars = points.map((p, i) => `<div class="bar-col" title="${esc(`${p.date} · ${show(p.value)} ${unit}`)}"><div class="bar-track"><div class="bar" style="height:${pct(p.value)}%"></div></div><span class="bar-date">${(points.length - 1 - i) % 5 === 0 ? esc(p.date.slice(5)) : '&nbsp;'}</span></div>`).join('');
+  const low = points[vals.indexOf(Math.min(...vals))];
+  const high = points[vals.indexOf(Math.max(...vals))];
+  const item = (name, p) => `<span>${name} <strong>${esc(show(p.value))}</strong> <small>(${esc(p.date.slice(5))})</small></span>`;
+  return wrap(`<div class="bars month-days" role="img" aria-label="${esc(tab.label)} 최근 1개월 영업일 막대그래프, ${points.length}일">${bars}</div>
+  <p class="range-summary" data-testid="daily-summary">${item('최저', low)}${item('최고', high)}${item('마지막', points[points.length - 1])}</p>
+  <p class="muted small" data-testid="daily-count">${points.length}영업일 · 날짜는 ECB 기준일입니다. 막대에 마우스를 올리면 값이 보입니다. 축은 최소값 근처에서 시작합니다.</p>`);
 }
 
 function monthlyPanelHtml(tab, m) {
   const tag = '<p class="ref-tag" data-testid="monthly-label"><strong>참고 추이</strong> · ECB 기간 조회 월평균 · 저장된 일별 기록 아님</p>';
   const head = `<p class="bars-head"><strong>${esc(tab.label)} 월별 평균</strong></p>`;
   if (!m || m.status === 'loading') return `${tag}${head}<p class="muted" data-testid="monthly-loading">월별 데이터를 불러오는 중…</p>`;
-  if (m.status === 'error') return `${tag}${head}${monthlyErrorHtml(m.error)}`;
-  const months = m.months || [];
+  if (m.status === 'error') return `${tag}${head}${refErrorHtml(m.error, 'monthly', '월별 추이')}`;
+  const months = m.data || [];
   if (!months.length) return `${tag}${head}<p class="muted" data-testid="monthly-empty">표시할 월별 데이터가 없습니다.</p>`;
-  const unit = [PRIMARY_SIGNAL, ...AUX_SIGNALS].find((x) => x.signal_id === tab.id)?.unit ?? '';
+  const unit = unitOf(tab);
   const pct = barScale(months.map((x) => x.avg));
   const bars = months.map((x) => `<div class="bar-col" title="${esc(`${x.month} 평균 ${groupDigits(x.avg.toFixed(2))} ${unit} (${x.days}영업일)`)}"><span class="bar-val">${esc(groupDigits(x.avg.toFixed(2)))}</span><div class="bar-track"><div class="bar" style="height:${pct(x.avg)}%"></div></div><span class="bar-date">${esc(`${x.month.slice(2, 4)}.${x.month.slice(5, 7)}`)}</span></div>`).join('');
   return `${tag}${head}<div class="bars monthly" role="img" aria-label="${esc(tab.label)} 최근 월별 평균 막대그래프, ${months.length}개월">${bars}</div>
   <p class="muted small" data-testid="monthly-count">최근 ${months.length}개월 · 막대 위 값은 그 달 영업일 평균입니다. 축은 최소값 근처에서 시작합니다.</p>`;
 }
 
-/** 환율 추이 카드 본문(기간 탭은 index.html 제목 줄에 있다). states: { [signal_id]: state|null }, ui: { period, monthly: { [signal_id]: {status, months|error} } }. */
+/** 환율 추이 카드 본문(기간 탭은 index.html 제목 줄에 있다). states: { [signal_id]: state|null }, ui: { period, daily|monthly: { [signal_id]: {status, data|error} } }. */
 export function barsCardHtml(states = {}, selected = PRIMARY_SIGNAL.signal_id, ui = {}) {
   const tab = BAR_CURRENCIES.find((t) => t.id === selected) || BAR_CURRENCIES[0];
   const period = ui.period === 'monthly' ? 'monthly' : 'daily';
-  const body = period === 'monthly' ? monthlyPanelHtml(tab, ui.monthly?.[tab.id]) : dailyPanelHtml(tab, states);
+  const body = period === 'monthly' ? monthlyPanelHtml(tab, ui.monthly?.[tab.id]) : dailyPanelHtml(tab, ui.daily?.[tab.id], states[tab.id]);
   return `<div id="bars-panel" role="tabpanel" aria-labelledby="period-tab-${period}">${body}</div>`;
 }
 

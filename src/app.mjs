@@ -3,13 +3,13 @@ import { emptyState, replayFixture, checkExpected, SchemaError } from './core.mj
 import {
   renderBoard, replayLogHtml, esc,
   fxCardHtml, footerSourceHtml, staleBandHtml, formatHeaderClock, barsCardHtml, overviewHtml, convertFx, fxRatesFrom,
-  monthlyAverages, monthlyRangeFor, monthlyUrl, recordsHtml, recordRawDates,
+  dailyPoints, dailyUrl, monthlyAverages, monthlyUrl, recordsHtml, recordRawDates,
 } from './render.mjs';
 import { PRIMARY_SIGNAL, AUX_SIGNALS, ALL_SIGNALS, PATHS } from './signals.mjs';
 
 const $ = (id) => document.getElementById(id);
 const ASSETS = 't04-assets';
-const MONTHLY_TIMEOUT_MS = 10000;
+const REF_TIMEOUT_MS = 10000;
 const FAILS = [['timeout', 'TIMEOUT'], ['auth-401', 'AUTH-401'], ['rate-429', 'RATE-429'], ['offline', 'OFFLINE'], ['schema-break', 'SCHEMA-BREAK']];
 
 async function getJson(path) {
@@ -24,28 +24,33 @@ let auxStates = {};
 let fxRates = {};
 let barsSignal = PRIMARY_SIGNAL.signal_id;
 let barsPeriod = 'daily';
-// 월별 참고 추이(표시 전용 메모리 캐시). 저장 기록·state와 섞지 않는다.
-const monthly = {};
+// 일별·월별 참고 추이(표시 전용 메모리 캐시). 저장 기록·state와 섞지 않는다.
+const refs = { daily: {}, monthly: {} };
+const REF_QUERIES = {
+  daily: { url: dailyUrl, parse: dailyPoints },
+  monthly: { url: monthlyUrl, parse: monthlyAverages },
+};
 const fxUi = { amount: '1', currency: 'USD', direction: 'toKrw' };
 
 function drawBars() {
   $('live-bars').innerHTML = barsCardHtml(
-    { [PRIMARY_SIGNAL.signal_id]: liveState || emptyState(), ...auxStates }, barsSignal, { period: barsPeriod, monthly },
+    { [PRIMARY_SIGNAL.signal_id]: liveState || emptyState(), ...auxStates }, barsSignal, { period: barsPeriod, ...refs },
   );
 }
 
-/** 선택한 통화·기간으로 추이를 그리고, 월별이면 필요한 조회를 시작한다. */
+/** 선택한 통화·기간으로 추이를 그리고, 필요한 참고 추이 조회를 시작한다. */
 function showBars() {
   drawBars();
-  if (barsPeriod === 'monthly') ensureMonthly(barsSignal);
+  ensureRef(barsPeriod, barsSignal);
 }
 
-/** 월별 조회 1회. 실패는 { code, detail }로 던진다. */
-async function fetchMonthly(signal) {
+/** 참고 추이 조회 1회. 실패는 { code, detail }로 던진다. */
+async function fetchRef(period, signal) {
+  const { url, parse } = REF_QUERIES[period];
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), MONTHLY_TIMEOUT_MS);
+  const timer = setTimeout(() => ctrl.abort(), REF_TIMEOUT_MS);
   try {
-    const res = await fetch(monthlyUrl(signal), { signal: ctrl.signal });
+    const res = await fetch(url(signal), { signal: ctrl.signal });
     if (!res.ok) {
       const code = res.status === 401 || res.status === 403 ? 'auth' : res.status === 429 ? 'rate_limit' : 'offline';
       throw { code, detail: `HTTP ${res.status}` };
@@ -55,7 +60,7 @@ async function fetchMonthly(signal) {
       if (e instanceof SyntaxError) throw new SchemaError('JSON이 아닙니다');
       throw e;
     }
-    return monthlyAverages(body, signal);
+    return parse(body, signal);
   } catch (e) {
     if (ctrl.signal.aborted) throw { code: 'timeout' };
     if (e instanceof SchemaError) throw { code: 'schema_error', detail: e.message };
@@ -66,17 +71,18 @@ async function fetchMonthly(signal) {
   }
 }
 
-/** 통화별 1회만 조회한다. 실패한 통화는 "다시 불러오기"(force)로만 다시 조회한다. */
-async function ensureMonthly(id, force = false) {
-  if (monthly[id] && !(force && monthly[id].status === 'error')) return;
+/** 기간·통화별 1회만 조회한다. 실패한 것은 "다시 불러오기"(force)로만 다시 조회한다. */
+async function ensureRef(period, id, force = false) {
+  const cache = refs[period];
+  if (cache[id] && !(force && cache[id].status === 'error')) return;
   const signal = ALL_SIGNALS.find((s) => s.signal_id === id);
   if (!signal) return;
-  monthly[id] = { status: 'loading' };
+  cache[id] = { status: 'loading' };
   drawBars();
   try {
-    monthly[id] = { status: 'ok', months: await fetchMonthly(signal) };
+    cache[id] = { status: 'ok', data: await fetchRef(period, signal) };
   } catch (error) {
-    monthly[id] = { status: 'error', error };
+    cache[id] = { status: 'error', error };
   }
   drawBars();
 }
@@ -112,7 +118,7 @@ async function loadLive() {
   auxStates = Object.fromEntries(auxItems.map((it) => [it.signal.signal_id, it.state]));
   fxRates = fxRatesFrom([{ signal: PRIMARY_SIGNAL, state }, ...auxItems]);
   if (fxRates.USD && fx.ecbDate) fxRates.USD.ecbDate = fx.ecbDate;
-  drawBars();
+  showBars();
   drawFx();
   drawOverview(state, auxItems);
 }
@@ -280,7 +286,7 @@ function wireBars() {
     showBars();
   };
   $('live-bars').addEventListener('click', (e) => {
-    if (e.target.closest('[data-action="monthly-retry"]')) ensureMonthly(barsSignal, true);
+    if (e.target.closest('[data-action="ref-retry"]')) ensureRef(barsPeriod, barsSignal, true);
   });
   tabs.addEventListener('click', (e) => {
     const b = e.target.closest('[role="tab"]');
@@ -371,4 +377,4 @@ if (typeof document !== 'undefined') {
   else start();
 }
 
-export { esc, monthlyAverages, monthlyRangeFor };
+export { esc };
