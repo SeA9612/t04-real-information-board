@@ -1,0 +1,10 @@
+{
+  "name": "t04-real-information-board",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "fetch": "node scripts/fetch-live.mjs",
+    "scan": "node scripts/scan-secrets.mjs"
+  }
+}

@@ -1,0 +1,68 @@
+name: live-fetch
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: live-fetch
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test
+        run: node --test
+      - name: Fetch live value
+        run: node scripts/fetch-live.mjs
+      - name: Summary
+        run: |
+          node -e "
+          const fs = require('fs');
+          const s = JSON.parse(fs.readFileSync('data/state.json', 'utf8'));
+          const r = s.current_reading || {};
+          const lines = [
+            '### live-fetch',
+            '- record_date: ' + (r.record_date ?? '-'),
+            '- value: ' + (r.normalized_value ?? '-'),
+            '- unit: ' + (r.unit ?? '-'),
+            '- fetched_at: ' + (r.fetched_at ?? '-'),
+            '- status: ' + (s.status ? s.status.freshness + '/' + s.status.error_code : '-'),
+            '- last_run: ' + (s.last_run ? s.last_run.outcome + '/' + s.last_run.error_code : '-'),
+          ];
+          for (const id of ['krw-per-100jpy', 'krw-per-cny']) {
+            try {
+              const a = JSON.parse(fs.readFileSync('data/extra/' + id + '.json', 'utf8'));
+              const ar = a.current_reading || {};
+              lines.push('- ' + id + ': ' + (ar.normalized_value ?? '-') + ' (' + (a.status ? a.status.freshness + '/' + a.status.error_code : '-') + ')');
+            } catch (e) {
+              lines.push('- ' + id + ': -');
+            }
+          }
+          console.log(lines.join('\n'));
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
+          "
+      - name: Commit data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then
+            echo "no data changes"
+          else
+            git commit -m "data: live fetch"
+            git push
+          fi
+      # GITHUB_TOKEN으로 올린 커밋은 Pages 빌드를 시작하지 않으므로 직접 요청한다.
+      - name: Request Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"

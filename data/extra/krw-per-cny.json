@@ -1,0 +1,21 @@
+{
+  "schema_version": "t04-board-state-v1",
+  "record_timezone": "Asia/Seoul",
+  "daily_readings": [],
+  "current_reading": null,
+  "status": null,
+  "last_comparison": {
+    "state": "insufficient",
+    "current_record_date": null,
+    "current_value": null,
+    "previous_record_date": null,
+    "previous_value": null,
+    "difference": null,
+    "direction": null,
+    "magnitude": null,
+    "unit": null
+  },
+  "last_delta": null,
+  "last_run": null,
+  "sequence": 0
+}

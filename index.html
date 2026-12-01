@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>오늘의 진짜 정보판 — 원/달러 환율</title>
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<div class="app">
+<nav class="sidebar" aria-label="섹션 이동">
+  <a href="#overview" aria-label="정보판 (요약)" title="정보판">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+  </a>
+  <a href="#bars-section" aria-label="환율 추이" title="환율 추이">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4v16M3 8l4-4 4 4"/><path d="M17 20V4M13 16l4 4 4-4"/></svg>
+  </a>
+  <a href="#replay" aria-label="합성 장애 재생실" title="재생실">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/></svg>
+  </a>
+</nav>
+
+<div class="content">
+<header class="page topbar">
+  <div class="topbar-title">
+    <h1>오늘의 진짜 정보판 — 원/달러 환율</h1>
+    <div class="clock" id="header-clock">
+      <div class="clock-date" id="header-date" data-testid="header-date">—</div>
+      <div class="clock-time"><span id="header-time" data-testid="header-time">--:--:--</span> <small>KST</small></div>
+    </div>
+  </div>
+  <div class="topbar-actions">
+    <span class="chip">기준 시간대 Asia/Seoul (KST, UTC+9)</span>
+    <button type="button" class="btn primary" id="live-retry" data-testid="retry-button" data-action="retry">다시 시도</button>
+  </div>
+</header>
+
+<main>
+<section id="overview" aria-label="요약">
+  <div id="live-notice" aria-live="polite"></div>
+  <div class="mini-grid" id="overview-cards" aria-live="polite"><p class="muted">불러오는 중…</p></div>
+</section>
+<div id="stale-band" aria-live="polite"></div>
+
+<div class="top-grid">
+  <div class="top-main">
+    <section class="card" id="bars-section">
+      <div class="trend-head">
+        <h2>환율 추이</h2>
+        <div class="segmented" id="period-tabs" role="tablist" aria-label="기간 선택">
+          <button type="button" role="tab" class="seg on" id="period-tab-daily" data-period="daily" aria-selected="true" aria-controls="bars-panel" tabindex="0">일별</button>
+          <button type="button" role="tab" class="seg" id="period-tab-monthly" data-period="monthly" aria-selected="false" aria-controls="bars-panel" tabindex="-1">월별</button>
+        </div>
+      </div>
+      <div id="live-bars">불러오는 중…</div>
+    </section>
+  </div>
+
+  <aside class="top-side" aria-label="환율 계산기">
+    <section class="card" id="fx-card">
+      <h2>환율 계산기</h2>
+      <div id="live-fx">불러오는 중…</div>
+    </section>
+  </aside>
+</div>
+
+<details class="card records" id="records">
+  <summary><span class="summary-text" id="records-title">날짜별 기록</span></summary>
+  <div id="records-body" aria-live="polite"><p class="muted">불러오는 중…</p></div>
+</details>
+
+<div class="replay-wrap">
+<button type="button" class="btn help-btn" popovertarget="replay-help" aria-label="합성 장애 재생실 도움말">? 도움말</button>
+<div class="help-pop" id="replay-help" popover role="dialog" aria-labelledby="replay-help-title">
+  <h3 id="replay-help-title">합성 장애 재생실 도움말</h3>
+  <div class="help-body">
+  <div>
+  <h4>무엇에 쓰나요</h4>
+  <p>환율을 가져오다가 문제가 생겨도 화면이 제대로 대응하는지 보여 주는 시험장입니다. 과제에서 준 가짜 데이터로 문제 상황을 흉내 냅니다.</p>
+  <p>여기 나오는 값(100, 105, 120 pt)은 환율이 아닌 연습용 숫자입니다. 위쪽의 실제 환율에는 영향이 없고, 새로고침하면 처음 상태로 돌아갑니다.</p>
+  <h4>어떻게 쓰나요</h4>
+  <ol>
+    <li>시나리오 버튼 하나를 누릅니다.</li>
+    <li>버튼 아래 결과에서 값, 상태, 오류 설명을 확인합니다.</li>
+    <li>맨 아래 재생 로그에서 단계마다 PASS인지 확인합니다.</li>
+    <li>실패 결과에 나오는 "다시 시도" 버튼을 눌러 회복되는지 확인합니다.</li>
+  </ol>
+  <p>버튼 이름의 D1-A → D1-B → …는 "첫날 조회, 같은 날 다시 조회, 그다음 상황" 순서로 실행한다는 뜻입니다.</p>
+  </div>
+  <div>
+  <h4>버튼별로 보이면 맞는 것</h4>
+  <dl>
+    <dt>정상</dt><dd>첫날 2번, 다음 날 1번 성공 — 행 수 1 → 1 → 2, 값 120, 전일 대비 +15</dd>
+    <dt>TIMEOUT</dt><dd>응답이 너무 느림 — 오류 timeout, 값 105 유지</dd>
+    <dt>AUTH-401</dt><dd>데이터 제공처가 접근 거부 — 오류 auth, 값 105 유지</dd>
+    <dt>RATE-429</dt><dd>너무 자주 불러서 제한됨 — 오류 rate_limit, 값 105 유지</dd>
+    <dt>OFFLINE</dt><dd>인터넷 연결 안 됨 — 오류 offline, 값 105 유지</dd>
+    <dt>SCHEMA-BREAK</dt><dd>응답 형식이 바뀜 — 오류 schema_error, 값 105 유지</dd>
+    <dt>회복</dt><dd>실패한 뒤 다시 시도해 성공 — fresh / none, 행 2건, 값 120</dd>
+  </dl>
+  <p>실패 시나리오 5개는 모두 값이 지워지지 않고, "오래된 값(stale)" 표시와 다음에 할 일이 나와야 합니다. 행 수는 1건 그대로여야 합니다.</p>
+  </div>
+  </div>
+  <div class="help-foot">
+    <button type="button" class="btn primary" popovertarget="replay-help" popovertargetaction="hide">닫기</button>
+  </div>
+</div>
+<details class="card replay" id="replay">
+  <summary>합성 장애 재생실</summary>
+  <p class="panel notice">합성 테스트 데이터만 사용(T04 공개 fixture). 이 영역은 위의 실제 정보판과 별도 메모리 상태이며, 실제 값과 섞이지 않습니다.</p>
+  <h3>시나리오</h3>
+  <div class="toolbar" id="replay-scenarios"></div>
+  <div id="replay-board" aria-live="polite"></div>
+  <h3>재생 로그</h3>
+  <div id="replay-log"></div>
+</details>
+</div>
+</main>
+
+<footer class="page site-footer">
+  <div class="foot-meta" id="live-time" aria-live="polite">불러오는 중…</div>
+</footer>
+</div>
+</div>
+<script type="module" src="src/app.mjs"></script>
+</body>
+</html>
