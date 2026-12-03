@@ -25,47 +25,71 @@
         "record_timezone": "Asia/Seoul",
         "record_date": "2026-12-01"
       }
+    },
+    {
+      "record_id": "krw-per-usd-2026-12-03",
+      "signal_id": "krw-per-usd",
+      "record_date": "2026-12-03",
+      "first_fetched_at": "2026-12-03T00:15:13.945Z",
+      "update_count": 1,
+      "normalized_value": 1327.39,
+      "unit": "KRW/USD",
+      "source_name": "Frankfurter API (ECB 유럽중앙은행 기준환율)",
+      "source_url": "https://api.frankfurter.dev/v1/latest?base=USD&symbols=KRW",
+      "source_time": "2026-12-02T15:00:00.000Z",
+      "last_fetched_at": "2026-12-03T00:15:13.945Z",
+      "reading": {
+        "signal_id": "krw-per-usd",
+        "normalized_value": 1327.39,
+        "unit": "KRW/USD",
+        "source_name": "Frankfurter API (ECB 유럽중앙은행 기준환율)",
+        "source_url": "https://api.frankfurter.dev/v1/latest?base=USD&symbols=KRW",
+        "source_time": "2026-12-02T15:00:00.000Z",
+        "fetched_at": "2026-12-03T00:15:13.945Z",
+        "record_timezone": "Asia/Seoul",
+        "record_date": "2026-12-03"
+      }
     }
   ],
   "current_reading": {
     "signal_id": "krw-per-usd",
-    "normalized_value": 1330.89,
+    "normalized_value": 1327.39,
     "unit": "KRW/USD",
     "source_name": "Frankfurter API (ECB 유럽중앙은행 기준환율)",
     "source_url": "https://api.frankfurter.dev/v1/latest?base=USD&symbols=KRW",
-    "source_time": "2026-11-30T15:00:00.000Z",
-    "fetched_at": "2026-12-01T03:49:28.773Z",
+    "source_time": "2026-12-02T15:00:00.000Z",
+    "fetched_at": "2026-12-03T00:15:13.945Z",
     "record_timezone": "Asia/Seoul",
-    "record_date": "2026-12-01"
+    "record_date": "2026-12-03"
   },
   "status": {
     "freshness": "fresh",
     "error_code": "none"
   },
   "last_comparison": {
-    "state": "insufficient",
-    "current_record_date": "2026-12-01",
-    "current_value": 1330.89,
-    "previous_record_date": null,
-    "previous_value": null,
-    "difference": null,
-    "direction": null,
-    "magnitude": null,
-    "unit": "KRW/USD"
+    "current_record_date": "2026-12-03",
+    "current_value": 1327.39,
+    "previous_record_date": "2026-12-01",
+    "previous_value": 1330.89,
+    "unit": "KRW/USD",
+    "state": "comparable",
+    "difference": -3.5,
+    "direction": "decrease",
+    "magnitude": 3.5
   },
-  "last_delta": null,
+  "last_delta": 3.5,
   "last_run": {
-    "sequence": 1,
-    "at": "2026-12-01T03:49:28.773Z",
+    "sequence": 2,
+    "at": "2026-12-03T00:15:13.945Z",
     "outcome": "success",
     "error_code": "none",
     "http_status": 200,
-    "record_id": "krw-per-usd-2026-12-01",
+    "record_id": "krw-per-usd-2026-12-03",
     "created_new_row": true,
     "retry_after_seconds": null,
     "detail": null,
     "origin": "live",
     "fixture_id": null
   },
-  "sequence": 1
+  "sequence": 2
 }

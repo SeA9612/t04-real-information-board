@@ -1,0 +1,13 @@
+{
+  "request_url": "https://api.frankfurter.dev/v1/latest?base=JPY&symbols=KRW",
+  "fetched_at": "2026-12-03T00:15:13.965Z",
+  "http_status": 200,
+  "body": {
+    "amount": 1,
+    "base": "JPY",
+    "date": "2026-12-02",
+    "rates": {
+      "KRW": 8.2264
+    }
+  }
+}

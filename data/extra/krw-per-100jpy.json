@@ -25,47 +25,71 @@
         "record_timezone": "Asia/Seoul",
         "record_date": "2026-12-01"
       }
+    },
+    {
+      "record_id": "krw-per-100jpy-2026-12-03",
+      "signal_id": "krw-per-100jpy",
+      "record_date": "2026-12-03",
+      "first_fetched_at": "2026-12-03T00:15:13.965Z",
+      "update_count": 1,
+      "normalized_value": 822.64,
+      "unit": "KRW/100JPY",
+      "source_name": "Frankfurter API (ECB 유럽중앙은행 기준환율)",
+      "source_url": "https://api.frankfurter.dev/v1/latest?base=JPY&symbols=KRW",
+      "source_time": "2026-12-02T15:00:00.000Z",
+      "last_fetched_at": "2026-12-03T00:15:13.965Z",
+      "reading": {
+        "signal_id": "krw-per-100jpy",
+        "normalized_value": 822.64,
+        "unit": "KRW/100JPY",
+        "source_name": "Frankfurter API (ECB 유럽중앙은행 기준환율)",
+        "source_url": "https://api.frankfurter.dev/v1/latest?base=JPY&symbols=KRW",
+        "source_time": "2026-12-02T15:00:00.000Z",
+        "fetched_at": "2026-12-03T00:15:13.965Z",
+        "record_timezone": "Asia/Seoul",
+        "record_date": "2026-12-03"
+      }
     }
   ],
   "current_reading": {
     "signal_id": "krw-per-100jpy",
-    "normalized_value": 833.69,
+    "normalized_value": 822.64,
     "unit": "KRW/100JPY",
     "source_name": "Frankfurter API (ECB 유럽중앙은행 기준환율)",
     "source_url": "https://api.frankfurter.dev/v1/latest?base=JPY&symbols=KRW",
-    "source_time": "2026-11-30T15:00:00.000Z",
-    "fetched_at": "2026-12-01T03:49:28.795Z",
+    "source_time": "2026-12-02T15:00:00.000Z",
+    "fetched_at": "2026-12-03T00:15:13.965Z",
     "record_timezone": "Asia/Seoul",
-    "record_date": "2026-12-01"
+    "record_date": "2026-12-03"
   },
   "status": {
     "freshness": "fresh",
     "error_code": "none"
   },
   "last_comparison": {
-    "state": "insufficient",
-    "current_record_date": "2026-12-01",
-    "current_value": 833.69,
-    "previous_record_date": null,
-    "previous_value": null,
-    "difference": null,
-    "direction": null,
-    "magnitude": null,
-    "unit": "KRW/100JPY"
+    "current_record_date": "2026-12-03",
+    "current_value": 822.64,
+    "previous_record_date": "2026-12-01",
+    "previous_value": 833.69,
+    "unit": "KRW/100JPY",
+    "state": "comparable",
+    "difference": -11.05,
+    "direction": "decrease",
+    "magnitude": 11.05
   },
-  "last_delta": null,
+  "last_delta": 11.05,
   "last_run": {
-    "sequence": 1,
-    "at": "2026-12-01T03:49:28.795Z",
+    "sequence": 2,
+    "at": "2026-12-03T00:15:13.965Z",
     "outcome": "success",
     "error_code": "none",
     "http_status": 200,
-    "record_id": "krw-per-100jpy-2026-12-01",
+    "record_id": "krw-per-100jpy-2026-12-03",
     "created_new_row": true,
     "retry_after_seconds": null,
     "detail": null,
     "origin": "live",
     "fixture_id": null
   },
-  "sequence": 1
+  "sequence": 2
 }

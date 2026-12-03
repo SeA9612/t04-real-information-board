@@ -1,0 +1,13 @@
+{
+  "request_url": "https://api.frankfurter.dev/v1/latest?base=CNY&symbols=KRW",
+  "fetched_at": "2026-12-03T00:15:13.985Z",
+  "http_status": 200,
+  "body": {
+    "amount": 1,
+    "base": "CNY",
+    "date": "2026-12-02",
+    "rates": {
+      "KRW": 199.29
+    }
+  }
+}
