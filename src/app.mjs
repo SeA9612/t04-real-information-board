@@ -1,15 +1,17 @@
 // 페이지 연결: 실제 정보판, 합성 장애 재생실. 상대 경로만 사용한다.
 import { emptyState, replayFixture, checkExpected, SchemaError } from './core.mjs';
+import { fetchSignal, liveView, withPreviousDay } from './live-source.mjs';
 import {
   renderBoard, replayLogHtml, esc,
   fxCardHtml, footerSourceHtml, staleBandHtml, formatHeaderClock, barsCardHtml, overviewHtml, convertFx, fxRatesFrom,
-  dailyPoints, dailyUrl, monthlyAverages, monthlyUrl, recordsHtml, recordRawDates,
+  dailyPoints, dailyUrl, monthlyAverages, monthlyUrl, recordsHtml, recordRawDates, berlinDate,
 } from './render.mjs';
 import { PRIMARY_SIGNAL, AUX_SIGNALS, ALL_SIGNALS, PATHS } from './signals.mjs';
 
 const $ = (id) => document.getElementById(id);
 const ASSETS = 't04-assets';
 const REF_TIMEOUT_MS = 10000;
+const REFRESH_MS = 10 * 60 * 1000;
 const FAILS = [['timeout', 'TIMEOUT'], ['auth-401', 'AUTH-401'], ['rate-429', 'RATE-429'], ['offline', 'OFFLINE'], ['schema-break', 'SCHEMA-BREAK']];
 
 async function getJson(path) {
@@ -19,9 +21,12 @@ async function getJson(path) {
 }
 
 /* ---------- 실제 정보판 ---------- */
-let liveState = null;
+let liveState = null; // 저장 기록(주 지표)
 let auxStates = {};
+let views = {}; // 화면에 보이는 값: 최신 조회값, 실패하면 직전 값 + stale
 let fxRates = {};
+let loadRun = 0;
+let loadedAt = 0;
 let barsSignal = PRIMARY_SIGNAL.signal_id;
 let barsPeriod = 'daily';
 // 일별·월별 참고 추이(표시 전용 메모리 캐시). 저장 기록·state와 섞지 않는다.
@@ -50,7 +55,7 @@ async function fetchRef(period, signal) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), REF_TIMEOUT_MS);
   try {
-    const res = await fetch(url(signal), { signal: ctrl.signal });
+    const res = await fetch(url(signal), { signal: ctrl.signal, cache: 'no-store' });
     if (!res.ok) {
       const code = res.status === 401 || res.status === 403 ? 'auth' : res.status === 429 ? 'rate_limit' : 'offline';
       throw { code, detail: `HTTP ${res.status}` };
@@ -85,9 +90,13 @@ async function ensureRef(period, id, force = false) {
     cache[id] = { status: 'error', error };
   }
   drawBars();
+  if (period === 'daily') drawOverview();
 }
 
 function drawFx() {
+  // 입력 중에 자동 갱신돼도 입력칸을 다시 만들지 않는다.
+  const input = $('fx-amount');
+  if (input && !input.disabled) { updateFx(); return; }
   $('live-fx').innerHTML = fxCardHtml({ rates: fxRates, ui: fxUi });
 }
 
@@ -99,7 +108,11 @@ function updateFx() {
   if (t) t.textContent = out.rateText;
 }
 
+/** 저장 기록을 읽고, 카드·계산기·하단 출처에는 지금 조회한 최신값을 보인다. 최신값은 저장하지 않는다. */
 async function loadLive() {
+  loadRun += 1;
+  const run = loadRun;
+  loadedAt = Date.now();
   let notice = null;
   try {
     liveState = await getJson(PATHS.primaryState);
@@ -108,23 +121,43 @@ async function loadLive() {
   }
   const state = liveState || emptyState();
   const raws = await loadRaws(state);
-  // ECB 기준일은 현재값 날짜의 원본 응답에서 읽는다. 없으면 null.
-  const fx = { ecbDate: raws[state.current_reading?.record_date]?.body?.date ?? null };
   $('live-notice').innerHTML = notice ? `<div class="panel notice" role="status">${esc(notice)}</div>` : '';
-  drawStaleBand(state);
   drawRecords(state, raws);
-  $('live-time').innerHTML = footerSourceHtml(state, { fx });
   const auxItems = await loadAux();
   auxStates = Object.fromEntries(auxItems.map((it) => [it.signal.signal_id, it.state]));
-  fxRates = fxRatesFrom([{ signal: PRIMARY_SIGNAL, state }, ...auxItems]);
-  if (fxRates.USD && fx.ecbDate) fxRates.USD.ecbDate = fx.ecbDate;
-  showBars();
+  const stored = { [PRIMARY_SIGNAL.signal_id]: state, ...auxStates };
+  const noCache = (url, opts) => fetch(url, { ...opts, cache: 'no-store' });
+  const latest = await Promise.all(ALL_SIGNALS.map(async (signal) => {
+    const id = signal.signal_id;
+    return [id, liveView(await fetchSignal(signal, { fetchImpl: noCache }), views[id] || stored[id])];
+  }));
+  if (run !== loadRun) return; // 더 늦게 시작한 조회가 있으면 그 결과만 반영한다.
+  views = Object.fromEntries(latest);
+  const primary = views[PRIMARY_SIGNAL.signal_id];
+  drawStaleBand(primary);
+  $('live-time').innerHTML = footerSourceHtml(primary);
+  fxRates = fxRatesFrom(ALL_SIGNALS.map((signal) => ({ signal, state: views[signal.signal_id] })));
+  // 모두 성공했으면 참고 추이도 새로 받는다. 실패했으면 받아 둔 것을 남긴다.
+  if (latest.every(([, view]) => view.status.freshness === 'fresh')) {
+    refs.daily = {};
+    refs.monthly = {};
+  }
+  drawOverview();
   drawFx();
-  drawOverview(state, auxItems);
+  showBars();
+  // 카드의 "직전 영업일 대비"에는 세 통화의 일별 값이 필요하다.
+  for (const signal of ALL_SIGNALS) ensureRef('daily', signal.signal_id);
 }
 
 /** 상단 통화 카드: 다시 그려도 선택한 카드와 키보드 초점은 유지한다. */
-function drawOverview(state, auxItems) {
+function drawOverview() {
+  if (!Object.keys(views).length) return;
+  const [state, ...aux] = ALL_SIGNALS.map((signal) => {
+    const view = views[signal.signal_id];
+    const cur = view.current_reading;
+    return withPreviousDay(view, cur && berlinDate(cur.source_time), refs.daily[signal.signal_id]?.data);
+  });
+  const auxItems = AUX_SIGNALS.map((signal, i) => ({ signal, state: aux[i] }));
   const box = $('overview-cards');
   const focused = box.contains(document.activeElement) ? document.activeElement.dataset.signal : '';
   box.innerHTML = overviewHtml(state, auxItems, barsSignal);
@@ -370,6 +403,10 @@ function start() {
   highlightNav();
   drawReplay();
   loadLive();
+  // 열어 둔 화면도 최신값을 유지한다: 10분마다, 그리고 오래 숨겨졌다가 돌아올 때 다시 조회한다.
+  const refreshIfOld = () => { if (!document.hidden && Date.now() - loadedAt >= REFRESH_MS) loadLive(); };
+  setInterval(refreshIfOld, 60 * 1000);
+  document.addEventListener('visibilitychange', refreshIfOld);
 }
 
 if (typeof document !== 'undefined') {

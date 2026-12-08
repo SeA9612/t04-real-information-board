@@ -1,5 +1,5 @@
-// Frankfurter(ECB 기준환율) 실제 조회 소스: 서버(GitHub Actions)에서만 호출한다. 판정·저장은 core.mjs가 맡는다.
-import { SchemaError, RECORD_TIMEZONE, kstDate } from './core.mjs';
+// Frankfurter(ECB 기준환율) 실제 조회 소스: 저장 조회(GitHub Actions)와 화면의 최신값 조회가 함께 쓴다. 판정·저장은 core.mjs가 맡는다.
+import { SchemaError, RECORD_TIMEZONE, kstDate, emptyState, evaluateResponse, applyError, compareWithPrevious } from './core.mjs';
 import { SOURCE_NAME, toNormalizedValue, ecbDateToSourceTime } from './signals.mjs';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -87,4 +87,24 @@ export async function fetchSignal(signal, { fetchImpl = fetch, now = () => new D
     at,
     raw: { request_url: signal.url, fetched_at: at, http_status: httpStatus, body },
   };
+}
+
+/**
+ * 화면 표시용 상태(메모리 전용, 저장하지 않음). 성공하면 방금 받은 값(live: true),
+ * 실패하면 fallback(직전 최신값 또는 저장 기록)의 값을 남기고 stale·오류 코드를 붙인다.
+ */
+export function liveView(fetched, fallback) {
+  const result = evaluateResponse(fetched);
+  if (!result.ok) return applyError(fallback || emptyState(), result, { at: fetched.at });
+  return { ...emptyState(), live: true, current_reading: result.reading, status: { freshness: 'fresh', error_code: 'none' } };
+}
+
+/** 최신값(ECB 기준일 ecbDate)을 그보다 앞선 가장 최근 영업일 값과 비교해 붙인다. points: [{ date, value }] 날짜순. */
+export function withPreviousDay(view, ecbDate, points) {
+  const cur = view?.current_reading;
+  if (!view?.live || !cur) return view;
+  const prev = (points || []).filter((p) => p.date < ecbDate).at(-1);
+  if (!prev) return view;
+  const row = { signal_id: cur.signal_id, record_date: prev.date, normalized_value: prev.value, unit: cur.unit };
+  return { ...view, comparison: compareWithPrevious([row], { ...row, record_date: ecbDate, normalized_value: cur.normalized_value }) };
 }

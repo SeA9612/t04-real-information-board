@@ -53,13 +53,18 @@ function ecbTimeText(iso, ecbDate) {
 }
 
 function compareHtml(state, opts = {}) {
-  const cmp = latestComparison(state);
   const testId = opts.testId || 'board-delta';
+  // 최신 조회값(live)은 ECB 직전 영업일과, 저장 기록은 이전 날짜 기록과 비교한다.
+  if (state.live && !state.comparison) {
+    return `<div class="delta" data-testid="${testId}" data-state="insufficient"><div class="delta-main muted">직전 영업일 값 없음</div></div>`;
+  }
+  const cmp = state.live ? state.comparison : latestComparison(state);
+  const label = state.live ? '직전 영업일 대비' : '어제 대비';
   if (cmp.state === 'comparable') {
     const dirKo = opts.fx ? FX_DIRECTION[cmp.direction] : { increase: '증가', decrease: '감소', unchanged: '변화 없음' }[cmp.direction];
     const note = opts.fx && FX_DIRECTION_NOTE[cmp.direction] ? ` <span class="muted small">${esc(FX_DIRECTION_NOTE[cmp.direction])}</span>` : '';
     return `<div class="delta" data-testid="${testId}" data-state="comparable">
-      <div class="delta-main">어제 대비 ${esc(formatDifference(cmp))} (${esc(dirKo)})${note}</div>
+      <div class="delta-main">${label} ${esc(formatDifference(cmp))} (${esc(dirKo)})${note}</div>
       <div class="formula">${esc(cmp.current_record_date)} ${esc(cmp.current_value)} − ${esc(cmp.previous_record_date)} ${esc(cmp.previous_value)} = ${esc(cmp.difference)} ${esc(cmp.unit)}</div>
     </div>`;
   }
@@ -309,8 +314,10 @@ export function footerSourceHtml(state, opts = {}) {
     item('출처 시각', `<span data-testid="board-source-time">${esc(ecbTimeText(cur.source_time, opts.fx?.ecbDate))}</span>`),
     item('조회 시각', `<span data-testid="board-fetched-at">${esc(fetched)}</span>`),
     item('기준 시간대', `<span data-testid="board-timezone">${esc(TZ_LABEL)}</span>`),
-    item('기록 날짜', esc(cur.record_date)),
-    item('record_id', `<span class="mono">${esc(`${cur.signal_id}-${cur.record_date}`)}</span>`),
+    ...(state.live
+      ? [item('구분', `${state.status?.freshness === 'stale' ? '마지막으로 조회에 성공한 값' : '접속 시 조회한 최신값'}(저장 기록 아님)`)]
+      : [item('기록 날짜', esc(cur.record_date)),
+        item('record_id', `<span class="mono">${esc(`${cur.signal_id}-${cur.record_date}`)}</span>`)]),
   ].join('');
 }
 
@@ -480,11 +487,18 @@ export function overviewHtml(state, aux = [], selected = PRIMARY_SIGNAL.signal_i
       : esc(`${signal.unit_ko} · ${signal.unit}`);
     // 정상일 때는 배지를 두지 않는다. stale 배지는 작은 카드에서도 보여야 하므로 상세(.mini-detail)로 묶지 않는다.
     const badge = stale ? `<div class="mini-badge">${freshBadge(true, `${prefix}-freshness`)}</div>` : '';
+    let asof = '';
+    if (cur) {
+      asof = st.live
+        ? `${stale ? '마지막 조회값' : '최신값'} · ECB 기준일 ${berlinDate(cur.source_time) ?? '-'} · 조회 ${formatKst(cur.fetched_at)}`
+        : `저장 기록 ${cur.record_date} 값`;
+    }
     return `<div class="mini-card" role="button" tabindex="0" aria-pressed="${id === pressed}" data-signal="${esc(id)}">
     <span class="badge-icon ${cls}" aria-hidden="true">${glyph}</span>
     <div class="mini-body"><div class="mini-label">${esc(label)}</div><div class="mini-value">${value}</div>
     <div class="mini-sub mini-code">${esc(cur?.unit ?? signal.unit)}</div>
     <div class="mini-sub mini-detail">${unit}</div>
+    ${asof ? `<div class="mini-sub mini-detail" data-testid="${prefix}-asof">${esc(asof)}</div>` : ''}
     ${badge}
     <div class="mini-detail">
     ${cur ? '' : `<p class="muted small" data-testid="${prefix}-empty">${esc(emptyText)}</p>`}
